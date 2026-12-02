@@ -1,0 +1,2185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Generator Perangkat Ajar AI (Gemini + Offline)</title>
+  <style>
+    /* =====================================================================
+       1. PENGATURAN WARNA & DASAR TAMPILAN
+       ===================================================================== */
+    :root {
+      --primary: #0f766e;       /* Hijau Toska Tua */
+      --primary-dark: #115e59;
+      --primary-light: #f0fdfa;
+      --accent: #2563eb;        /* Biru Aksen */
+      --accent-light: #eff6ff;
+      --purple: #6d28d9;        /* Ungu AI */
+      --purple-light: #f5f3ff;
+      --bg-app: #f1f5f9;
+      --border: #cbd5e1;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      line-height: 1.5;
+    }
+
+    /* =====================================================================
+       2. HEADER & TOMBOL AKSI UTAMA (TIDAK IKUT TERCETAK)
+       ===================================================================== */
+    .topbar {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #ffffff;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    .topbar-title h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .topbar-title p {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      opacity: 0.9;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      touch-action: manipulation;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-white { background: #ffffff; color: var(--primary-dark); }
+    .btn-blue { background: #2563eb; color: #ffffff; }
+    .btn-purple { background: var(--purple); color: #ffffff; }
+    .btn-amber { background: #d97706; color: #ffffff; }
+    .btn-emerald { background: #059669; color: #ffffff; }
+    .btn-danger { background: #dc2626; color: #ffffff; }
+    .btn-outline { background: #ffffff; color: var(--text-main); border: 1px solid var(--border); }
+
+    /* =====================================================================
+       3. TATA LETAK UTAMA (PANEL EDITOR KIRI & PRATINJAU A4 KANAN)
+       ===================================================================== */
+    .workspace {
+      display: grid;
+      grid-template-columns: 465px 1fr;
+      gap: 20px;
+      padding: 20px;
+      max-width: 1540px;
+      margin: 0 auto;
+    }
+
+    .editor-panel {
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 95px);
+      position: sticky;
+      top: 80px;
+    }
+
+    .tab-nav {
+      display: flex;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 12px 6px;
+      border: none;
+      background: transparent;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: #ffffff;
+    }
+
+    .tab-content {
+      padding: 16px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Formulir Input (Minimal 16px agar ramah iPhone & Android) */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.83rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text-main);
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 16px;
+      font-family: inherit;
+      color: var(--text-main);
+      background: #ffffff;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+    }
+
+    textarea {
+      min-height: 80px;
+      resize: vertical;
+      font-size: 15px;
+    }
+
+    /* KOTAK KONFIGURASI API KEY GEMINI OPSIONAL */
+    .ai-config-box {
+      background: var(--purple-light);
+      border: 1px solid #c4b5fd;
+      border-radius: 10px;
+      padding: 11px 12px;
+      margin-bottom: 14px;
+    }
+
+    .ai-config-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
+    .ai-badge {
+      background: var(--purple);
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .api-input-wrap {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    .api-help-text {
+      font-size: 0.76rem;
+      color: #4c1d95;
+      margin-top: 6px;
+      line-height: 1.35;
+    }
+
+    .api-help-text a {
+      color: #5b21b6;
+      font-weight: 700;
+    }
+
+    .ai-loading-bar {
+      display: none;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    .ai-loading-bar.visible {
+      display: block;
+    }
+
+    /* KARTU SARAN OTOMATIS DARI MATERI */
+    .suggestion-card {
+      background: var(--accent-light);
+      border: 1px solid #93c5fd;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 14px;
+      display: none;
+    }
+
+    .suggestion-card.visible {
+      display: block;
+      animation: fadeIn 0.25s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .suggestion-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .suggestion-header h3 {
+      margin: 0;
+      font-size: 0.88rem;
+      color: #1e40af;
+    }
+
+    .suggestion-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .sug-field {
+      background: #ffffff;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid #bfdbfe;
+    }
+
+    .sug-field span {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .sug-field select,
+    .sug-field input {
+      border: none;
+      padding: 2px 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e3a8a;
+      background: transparent;
+      width: 100%;
+    }
+
+    .topic-chips {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .topic-chip {
+      text-align: left;
+      background: #ffffff;
+      border: 1px solid #93c5fd;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      color: #1e3a8a;
+      cursor: pointer;
+      font-weight: 600;
+      touch-action: manipulation;
+    }
+
+    .topic-chip:hover,
+    .topic-chip.selected {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+
+    /* EDITOR BARIS KISI-KISI SOAL */
+    .kisi-item-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .kisi-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #f8fafc;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .logo-upload-box {
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+      background: #f8fafc;
+    }
+
+    .logo-upload-box input[type="file"] {
+      width: 100%;
+      font-size: 0.78rem;
+      margin-top: 4px;
+    }
+
+    /* =====================================================================
+       4. PRATINJAU KERTAS A4 (210mm x 297mm)
+       ===================================================================== */
+    .preview-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: auto;
+    }
+
+    .preview-toolbar {
+      width: 100%;
+      max-width: 210mm;
+      background: #ffffff;
+      padding: 10px 15px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+      font-size: 0.85rem;
+    }
+
+    .a4-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      padding: 15mm 18mm;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 11.5pt;
+      color: #000000;
+      line-height: 1.4;
+    }
+
+    .kop-table {
+      width: 100%;
+      border-collapse: collapse;
+      border-bottom: 3px double #000000;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+    }
+
+    .kop-table td {
+      vertical-align: middle;
+      text-align: center;
+      padding: 2px 4px;
+    }
+
+    .kop-logo-cell {
+      width: 72px;
+    }
+
+    .kop-logo-img {
+      max-width: 65px;
+      max-height: 65px;
+      object-fit: contain;
+    }
+
+    .kop-instansi {
+      font-size: 12pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin: 0;
+    }
+
+    .kop-sekolah {
+      font-size: 15pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin: 2px 0;
+    }
+
+    .kop-alamat {
+      font-size: 9.5pt;
+      font-style: italic;
+      margin: 0;
+    }
+
+    .doc-title {
+      text-align: center;
+      font-size: 13pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin: 10px 0 14px;
+      text-decoration: underline;
+    }
+
+    .sec-header {
+      background-color: #e2e8f0;
+      font-weight: bold;
+      padding: 5px 8px;
+      border: 1px solid #000000;
+      margin-top: 12px;
+      font-size: 11pt;
+      text-transform: uppercase;
+    }
+
+    .doc-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+    }
+
+    .doc-table td,
+    .doc-table th {
+      border: 1px solid #000000;
+      padding: 5px 7px;
+      vertical-align: top;
+      text-align: left;
+    }
+
+    .doc-table th {
+      background-color: #f1f5f9;
+      font-weight: bold;
+    }
+
+    .kisi-table th,
+    .kisi-table td {
+      font-size: 10pt;
+      padding: 4px 6px;
+    }
+
+    .pre-line {
+      white-space: pre-line;
+    }
+
+    .ttd-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 24px;
+      page-break-inside: avoid;
+    }
+
+    .ttd-table td {
+      width: 50%;
+      text-align: center;
+      vertical-align: top;
+      padding: 4px;
+    }
+
+    /* =====================================================================
+       5. RESPONSIF LAYAR HP & TABLET
+       ===================================================================== */
+    @media (max-width: 1024px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        padding: 12px;
+      }
+
+      .editor-panel {
+        position: static;
+        max-height: none;
+      }
+
+      .a4-sheet {
+        width: 100%;
+        min-height: auto;
+        padding: 16px;
+        font-size: 10.5pt;
+      }
+    }
+
+    /* =====================================================================
+       6. PENGATURAN CETAK / SIMPAN PDF (@media print)
+       ===================================================================== */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm 15mm;
+      }
+
+      body {
+        background: #ffffff;
+      }
+
+      .topbar,
+      .editor-panel,
+      .preview-toolbar {
+        display: none !important;
+      }
+
+      .workspace {
+        display: block;
+        padding: 0;
+        margin: 0;
+      }
+
+      .preview-wrapper {
+        display: block;
+        overflow: visible;
+      }
+
+      .a4-sheet {
+        width: 100%;
+        min-height: auto;
+        padding: 0;
+        box-shadow: none;
+        margin: 0;
+      }
+
+      .sec-header {
+        background-color: #e2e8f0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BAR ATAS: JUDUL & TOMBOL EKSPOR -->
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1>Generator Perangkat Ajar AI</h1>
+      <p>Mode Hybrid (Gemini API Opsional + Offline) • Word (.doc) &amp; PDF A4</p>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-white" id="btnPrint">🖨️ Cetak / PDF</button>
+      <button type="button" class="btn btn-blue" id="btnWord">📄 Download Word</button>
+      <button type="button" class="btn btn-emerald" id="btnBackup">💾 Backup JSON</button>
+      <button type="button" class="btn btn-amber" id="btnRestoreTrigger">📂 Muat JSON</button>
+      <input type="file" id="fileRestore" accept=".json" style="display:none;">
+    </div>
+  </header>
+
+  <!-- AREA KERJA UTAMA -->
+  <main class="workspace">
+
+    <!-- PANEL KIRI: FORMULIR & IMPOR MATERI -->
+    <section class="editor-panel">
+      <nav class="tab-nav" id="tabNav">
+        <button type="button" class="tab-btn active" data-tab="tab-impor">1. AI &amp; Impor</button>
+        <button type="button" class="tab-btn" data-tab="tab-identitas">2. Sekolah</button>
+        <button type="button" class="tab-btn" data-tab="tab-komponen">3. Modul</button>
+        <button type="button" class="tab-btn" data-tab="tab-lkpd">4. LKPD &amp; Kisi</button>
+      </nav>
+
+      <!-- TAB 1: API KEY GEMINI OPSIONAL, IMPOR MATERI, & SMART ANALYZER -->
+      <div class="tab-content active" id="tab-impor">
+
+        <!-- KOTAK API KEY GEMINI OPSIONAL -->
+        <div class="ai-config-box">
+          <div class="ai-config-header">
+            <label for="geminiApiKey" style="margin:0;color:#4c1d95;">🔑 Gemini API Key (Opsional)</label>
+            <span class="ai-badge" id="aiStatusBadge">Mode Offline</span>
+          </div>
+          <div class="api-input-wrap">
+            <input type="password" id="geminiApiKey" placeholder="Tempel AIzaSy... (Kosongkan jika offline)">
+            <button type="button" class="btn btn-outline" id="btnToggleKey" style="padding:0 10px;" title="Tampilkan/Sembunyikan Key">👁️</button>
+          </div>
+          <div class="api-help-text">
+            Isi API Key gratis dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> agar materi yang diimpor disusun mendalam oleh AI. Kunci hanya tersimpan di browser Anda &amp; tidak ikut ter-backup.
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="presetSelect">📚 Bank Contoh Materi Siap Pakai (Lintas Fase &amp; Mapel):</label>
+          <select id="presetSelect">
+            <option value="">-- Pilih Contoh Materi untuk Mengisi Otomatis --</option>
+            <optgroup label="Fase A (SD Kelas 1 - 2)">
+              <option value="pai_k1">PAI Kelas 1 (Smt 1) - Mengenal Rukun Islam &amp; Syahadatain</option>
+              <option value="mtk_k1">Matematika Kelas 1 (Smt 1) - Penjumlahan Bilangan 1 sampai 20</option>
+            </optgroup>
+            <optgroup label="Fase B (SD Kelas 3 - 4)">
+              <option value="pai_k4">PAI Kelas 4 (Smt 1) - Teladan Mulia Lima Asmaulhusna</option>
+              <option value="ipas_k4">IPAS Kelas 4 (Smt 1) - Wujud Zat dan Perubahannya</option>
+              <option value="mtk_k4">Matematika Kelas 4 (Smt 1) - Pecahan Senilai &amp; Perbandingan</option>
+              <option value="pkn_k4">Pendidikan Pancasila Kelas 4 (Smt 2) - Gotong Royong &amp; Keberagaman</option>
+            </optgroup>
+            <optgroup label="Fase C (SD Kelas 5 - 6)">
+              <option value="bindo_k5">Bahasa Indonesia Kelas 5 (Smt 1) - Teks Eksplanasi Fenomena Alam</option>
+              <option value="ipas_k5">IPAS Kelas 5 (Smt 2) - Sistem Pernapasan Manusia &amp; Kesehatan</option>
+            </optgroup>
+            <optgroup label="Fase D (SMP Kelas 7 - 9)">
+              <option value="pai_k7">PAI Kelas 7 (Smt 1) - Sujud Sahwi, Sujud Tilawah, dan Sujud Syukur</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="fileMateri">Unggah File Materi (.txt / .md / .csv):</label>
+          <input type="file" id="fileMateri" accept=".txt,.md,.csv">
+        </div>
+
+        <div class="form-group">
+          <label for="rawMateriInput">Tempel Teks Materi Mentah atau Topik di Sini:</label>
+          <textarea id="rawMateriInput" rows="5" placeholder="Tempel ringkasan bab/materi buku di sini...&#10;Contoh: Bab 2 Wujud Zat dan Perubahannya. Benda padat memiliki bentuk tetap, sedangkan benda cair mengikuti bentuk wadahnya..."></textarea>
+        </div>
+
+        <!-- TOMBOL EKSEKUSI: AI GEMINI & OFFLINE -->
+        <div class="form-row" style="margin-bottom:8px;">
+          <button type="button" class="btn btn-purple" id="btnGenerateAI" style="justify-content:center;">✨ Susun dengan AI Gemini</button>
+          <button type="button" class="btn btn-emerald" id="btnAutoParse" style="justify-content:center;">⚡ Susun Cepat (Offline)</button>
+        </div>
+
+        <button type="button" class="btn btn-blue" id="btnAnalyzeOnly" style="width:100%;justify-content:center;">🔍 Analisis Saran Kelas, Fase, Semester, &amp; Topik</button>
+
+        <div class="ai-loading-bar" id="aiLoadingBar">
+          ⏳ Sedang menyusun Modul Ajar, Pembelajaran Mendalam, LKPD, &amp; Kisi-Kisi dengan Gemini AI...
+        </div>
+
+        <!-- KOTAK SARAN OTOMATIS DARI HASIL ANALISIS MATERI -->
+        <div class="suggestion-card" id="suggestionCard">
+          <div class="suggestion-header">
+            <h3>💡 Saran Otomatis Berdasarkan Materi</h3>
+            <button type="button" class="btn btn-blue" id="btnApplySuggestion" style="padding:5px 10px;font-size:0.78rem;">✓ Terapkan ke Modul</button>
+          </div>
+
+          <div class="suggestion-meta">
+            <div class="sug-field">
+              <span>Saran Mata Pelajaran</span>
+              <input type="text" id="sugMapel" value="-">
+            </div>
+            <div class="sug-field">
+              <span>Saran Fase (Kurikulum Merdeka)</span>
+              <select id="sugFase">
+                <option value="Fase A">Fase A (SD Kelas 1–2)</option>
+                <option value="Fase B">Fase B (SD Kelas 3–4)</option>
+                <option value="Fase C">Fase C (SD Kelas 5–6)</option>
+                <option value="Fase D">Fase D (SMP Kelas 7–9)</option>
+                <option value="Fase E">Fase E (SMA/SMK Kelas 10)</option>
+                <option value="Fase F">Fase F (SMA/SMK Kelas 11–12)</option>
+              </select>
+            </div>
+            <div class="sug-field">
+              <span>Saran Kelas</span>
+              <select id="sugKelas">
+                <option value="Kelas I (Satu)">Kelas I (Satu)</option>
+                <option value="Kelas II (Dua)">Kelas II (Dua)</option>
+                <option value="Kelas III (Tiga)">Kelas III (Tiga)</option>
+                <option value="Kelas IV (Empat)">Kelas IV (Empat)</option>
+                <option value="Kelas V (Lima)">Kelas V (Lima)</option>
+                <option value="Kelas VI (Enam)">Kelas VI (Enam)</option>
+                <option value="Kelas VII (Tujuh)">Kelas VII (Tujuh)</option>
+                <option value="Kelas VIII (Delapan)">Kelas VIII (Delapan)</option>
+                <option value="Kelas IX (Sembilan)">Kelas IX (Sembilan)</option>
+                <option value="Kelas X (Sepuluh)">Kelas X (Sepuluh)</option>
+                <option value="Kelas XI (Sebelas)">Kelas XI (Sebelas)</option>
+                <option value="Kelas XII (Dua Belas)">Kelas XII (Dua Belas)</option>
+              </select>
+            </div>
+            <div class="sug-field">
+              <span>Saran Semester</span>
+              <select id="sugSemester">
+                <option value="Semester 1 (Ganjil)">Semester 1 (Ganjil)</option>
+                <option value="Semester 2 (Genap)">Semester 2 (Genap)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="font-size:0.78rem;font-weight:700;color:#1e40af;margin-bottom:4px;">Pilih Judul Materi / Topik yang Disarankan (Klik untuk memilih):</div>
+          <div class="topic-chips" id="sugTopicList"></div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <button type="button" class="btn btn-danger" id="btnResetAll" style="width:100%;justify-content:center;">🗑️ Kosongkan Semua Isian Formulir</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: IDENTITAS SEKOLAH & KOP SURAT (2 LOGO) -->
+      <div class="tab-content" id="tab-identitas">
+        <div class="form-group">
+          <label class="checkbox-item">
+            <input type="checkbox" id="showKop" checked> Tampilkan Kop Surat Lembaga di Atas Dokumen
+          </label>
+        </div>
+
+        <div class="form-row form-group">
+          <div class="logo-upload-box">
+            <label for="logoKiriInput">Logo Kiri (Dinas/Yayasan)</label>
+            <input type="file" id="logoKiriInput" accept="image/*">
+            <button type="button" class="btn btn-outline" id="clearLogoKiri" style="margin-top:6px;padding:4px 8px;font-size:0.75rem;">Hapus</button>
+          </div>
+          <div class="logo-upload-box">
+            <label for="logoKananInput">Logo Kanan (Sekolah)</label>
+            <input type="file" id="logoKananInput" accept="image/*">
+            <button type="button" class="btn btn-outline" id="clearLogoKanan" style="margin-top:6px;padding:4px 8px;font-size:0.75rem;">Hapus</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="instansi">Nama Instansi / Dinas / Yayasan:</label>
+          <input type="text" id="instansi" data-field="instansi" placeholder="Contoh: PEMERINTAH KABUPATEN / YAYASAN PENDIDIKAN...">
+        </div>
+
+        <div class="form-group">
+          <label for="namaSekolah">Nama Satuan Pendidikan (Sekolah/Madrasah):</label>
+          <input type="text" id="namaSekolah" data-field="namaSekolah" placeholder="Contoh: SD NEGERI HARAPAN BANGSA">
+        </div>
+
+        <div class="form-group">
+          <label for="alamatSekolah">Alamat &amp; Kontak Sekolah:</label>
+          <input type="text" id="alamatSekolah" data-field="alamatSekolah" placeholder="Contoh: Jl. Pendidikan No. 10 • Email: info@sekolah.sch.id">
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="namaGuru">Nama Penyusun / Guru:</label>
+            <input type="text" id="namaGuru" data-field="namaGuru" placeholder="Nama Lengkap & Gelar">
+          </div>
+          <div class="form-group">
+            <label for="nipGuru">NIP / NI PPPK / ID Guru:</label>
+            <input type="text" id="nipGuru" data-field="nipGuru" placeholder="Kosongkan atau isi '-' jika tidak ada">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="namaKepsek">Nama Kepala Sekolah:</label>
+            <input type="text" id="namaKepsek" data-field="namaKepsek" placeholder="Nama Kepala Sekolah & Gelar">
+          </div>
+          <div class="form-group">
+            <label for="nipKepsek">NIP / ID Kepala Sekolah:</label>
+            <input type="text" id="nipKepsek" data-field="nipKepsek" placeholder="Kosongkan atau isi '-'">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="kotaTanggal">Tempat &amp; Tanggal Pengesahan:</label>
+            <input type="text" id="kotaTanggal" data-field="kotaTanggal" placeholder="Contoh: Surabaya, 14 Juli 2026">
+          </div>
+          <div class="form-group">
+            <label for="tahunAjaran">Tahun Pelajaran:</label>
+            <input type="text" id="tahunAjaran" data-field="tahunAjaran" placeholder="Contoh: 2026/2027">
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: KOMPONEN MODUL AJAR & LANGKAH PEMBELAJARAN -->
+      <div class="tab-content" id="tab-komponen">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="mapel">Mata Pelajaran:</label>
+            <input type="text" id="mapel" data-field="mapel" placeholder="Contoh: Ilmu Pengetahuan Alam & Sosial">
+          </div>
+          <div class="form-group">
+            <label for="faseKelas">Fase / Kelas / Semester:</label>
+            <input type="text" id="faseKelas" data-field="faseKelas" placeholder="Contoh: Fase B / Kelas IV / Semester 1">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="materiPokok">Materi Pokok / Topik:</label>
+            <input type="text" id="materiPokok" data-field="materiPokok" placeholder="Judul Materi Pembelajaran">
+          </div>
+          <div class="form-group">
+            <label for="alokasiWaktu">Alokasi Waktu:</label>
+            <input type="text" id="alokasiWaktu" data-field="alokasiWaktu" placeholder="Contoh: 2 JP (2 x 35 Menit)">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>8 Dimensi Profil Lulusan (Centang yang relevan):</label>
+          <div class="checkbox-grid" id="profilCheckboxes">
+            <label class="checkbox-item"><input type="checkbox" value="Keimanan & Ketakwaan" checked> Keimanan &amp; Ketakwaan</label>
+            <label class="checkbox-item"><input type="checkbox" value="Kewargaan"> Kewargaan</label>
+            <label class="checkbox-item"><input type="checkbox" value="Penalaran Kritis" checked> Penalaran Kritis</label>
+            <label class="checkbox-item"><input type="checkbox" value="Kreativitas"> Kreativitas</label>
+            <label class="checkbox-item"><input type="checkbox" value="Kolaborasi" checked> Kolaborasi</label>
+            <label class="checkbox-item"><input type="checkbox" value="Kemandirian"> Kemandirian</label>
+            <label class="checkbox-item"><input type="checkbox" value="Kesehatan"> Kesehatan</label>
+            <label class="checkbox-item"><input type="checkbox" value="Komunikasi" checked> Komunikasi</label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="modelBelajar">Model &amp; Pendekatan Pembelajaran:</label>
+          <select id="modelBelajar" data-field="modelBelajar">
+            <option value="Problem Based Learning (PBL) dengan Pendekatan Pembelajaran Mendalam (Deep Learning)">Problem Based Learning (PBL) + Pembelajaran Mendalam</option>
+            <option value="Project Based Learning (PjBL) dengan Pendekatan Pembelajaran Mendalam (Deep Learning)">Project Based Learning (PjBL) + Pembelajaran Mendalam</option>
+            <option value="Discovery Learning (Penemuan Terbimbing) dengan Pendekatan Pembelajaran Mendalam">Discovery Learning + Pembelajaran Mendalam</option>
+            <option value="Cooperative Learning (Diskusi Kelompok Aktif) dengan Pendekatan Pembelajaran Mendalam">Cooperative Learning + Pembelajaran Mendalam</option>
+            <option value="Inquiry Learning (Penyelidikan Ilmiah) dengan Pendekatan Pembelajaran Mendalam">Inquiry Learning + Pembelajaran Mendalam</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="cp">Capaian Pembelajaran (CP):</label>
+          <textarea id="cp" data-field="cp" placeholder="Tuliskan atau tempel Capaian Pembelajaran..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="tp">Tujuan Pembelajaran (TP):</label>
+          <textarea id="tp" data-field="tp" placeholder="1. Peserta didik mampu..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="ringkasanMateri">Ringkasan Materi Esensial:</label>
+          <textarea id="ringkasanMateri" data-field="ringkasanMateri" placeholder="Poin-poin utama materi yang dipelajari..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="kegiatanAwal">Kegiatan Pendahuluan (Berkesadaran / Mindful):</label>
+          <textarea id="kegiatanAwal" data-field="kegiatanAwal"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="kegiatanInti">Kegiatan Inti (Bermakna &amp; Menggembirakan):</label>
+          <textarea id="kegiatanInti" data-field="kegiatanInti" rows="5"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="kegiatanPenutup">Kegiatan Penutup (Refleksi &amp; Tindak Lanjut):</label>
+          <textarea id="kegiatanPenutup" data-field="kegiatanPenutup"></textarea>
+        </div>
+      </div>
+
+      <!-- TAB 4: LKPD, ASESMEN, & KISI-KISI SOAL PENILAIAN -->
+      <div class="tab-content" id="tab-lkpd">
+        <div class="form-group">
+          <label for="lkpdPetunjuk">Petunjuk Kerja Peserta Didik (LKPD):</label>
+          <textarea id="lkpdPetunjuk" data-field="lkpdPetunjuk"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="lkpdTugas">Aktivitas / Tugas Eksplorasi LKPD:</label>
+          <textarea id="lkpdTugas" data-field="lkpdTugas" rows="4"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="asesmenFormatif">Asesmen Formatif &amp; Sumatif (Soal Evaluasi):</label>
+          <textarea id="asesmenFormatif" data-field="asesmenFormatif" rows="4"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="rubrikPenilaian">Rubrik &amp; Kriteria Penilaian:</label>
+          <textarea id="rubrikPenilaian" data-field="rubrikPenilaian" rows="3"></textarea>
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
+
+        <div class="form-group">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <label style="margin:0;">📊 Editor Kisi-Kisi Soal Penilaian:</label>
+            <button type="button" class="btn btn-emerald" id="btnAddKisi" style="padding:5px 10px;font-size:0.78rem;">+ Tambah Baris</button>
+          </div>
+          <div id="kisiEditorList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL KANAN: PRATINJAU KERTAS A4 REAL-TIME -->
+    <section class="preview-wrapper">
+      <div class="preview-toolbar">
+        <span>📄 <strong>Pratinjau Dokumen A4</strong> (Otomatis tersimpan di browser perangkat Anda)</span>
+        <span id="saveStatus" style="color:var(--primary);font-weight:600;">✓ Tersimpan</span>
+      </div>
+
+      <article class="a4-sheet" id="a4Document">
+        <!-- KOP SURAT 2 LOGO -->
+        <table class="kop-table" id="previewKop">
+          <tr>
+            <td class="kop-logo-cell" id="cellLogoKiri" style="display:none;">
+              <img id="imgLogoKiri" class="kop-logo-img" alt="Logo Kiri">
+            </td>
+            <td>
+              <p class="kop-instansi" id="outInstansi">PEMERINTAH KABUPATEN / YAYASAN PENDIDIKAN</p>
+              <p class="kop-sekolah" id="outNamaSekolah">NAMA SATUAN PENDIDIKAN / SEKOLAH</p>
+              <p class="kop-alamat" id="outAlamatSekolah">Alamat Lengkap Sekolah • Telepon • Email / Laman Resmi</p>
+            </td>
+            <td class="kop-logo-cell" id="cellLogoKanan" style="display:none;">
+              <img id="imgLogoKanan" class="kop-logo-img" alt="Logo Kanan">
+            </td>
+          </tr>
+        </table>
+
+        <div class="doc-title">MODUL AJAR KURIKULUM MERDEKA</div>
+
+        <!-- A. INFORMASI UMUM -->
+        <div class="sec-header">A. Informasi Umum</div>
+        <table class="doc-table">
+          <tr>
+            <td style="width:28%;"><strong>Nama Penyusun</strong></td>
+            <td style="width:2%;">:</td>
+            <td id="outNamaGuru">-</td>
+            <td style="width:22%;"><strong>Tahun Pelajaran</strong></td>
+            <td style="width:2%;">:</td>
+            <td id="outTahunAjaran">2026/2027</td>
+          </tr>
+          <tr>
+            <td><strong>Satuan Pendidikan</strong></td>
+            <td>:</td>
+            <td id="outSekolahTabel">-</td>
+            <td><strong>Alokasi Waktu</strong></td>
+            <td>:</td>
+            <td id="outAlokasiWaktu">-</td>
+          </tr>
+          <tr>
+            <td><strong>Mata Pelajaran</strong></td>
+            <td>:</td>
+            <td id="outMapel">-</td>
+            <td><strong>Fase / Kelas / Smt</strong></td>
+            <td>:</td>
+            <td id="outFaseKelas">-</td>
+          </tr>
+          <tr>
+            <td><strong>Materi Pokok</strong></td>
+            <td>:</td>
+            <td colspan="4" id="outMateriPokok">-</td>
+          </tr>
+          <tr>
+            <td><strong>Dimensi Profil Lulusan</strong></td>
+            <td>:</td>
+            <td colspan="4" id="outProfil">-</td>
+          </tr>
+          <tr>
+            <td><strong>Model Pembelajaran</strong></td>
+            <td>:</td>
+            <td colspan="4" id="outModelBelajar">-</td>
+          </tr>
+        </table>
+
+        <!-- B. KOMPONEN INTI -->
+        <div class="sec-header">B. Komponen Inti</div>
+        <table class="doc-table">
+          <tr>
+            <th style="width:28%;">Capaian Pembelajaran (CP)</th>
+            <td class="pre-line" id="outCp">-</td>
+          </tr>
+          <tr>
+            <th>Tujuan Pembelajaran (TP)</th>
+            <td class="pre-line" id="outTp">-</td>
+          </tr>
+          <tr>
+            <th>Ringkasan Materi Esensial</th>
+            <td class="pre-line" id="outRingkasanMateri">-</td>
+          </tr>
+        </table>
+
+        <!-- C. LANGKAH-LANGKAH PEMBELAJARAN -->
+        <div class="sec-header">C. Langkah-Langkah Pembelajaran (Pembelajaran Mendalam)</div>
+        <table class="doc-table">
+          <tr>
+            <th style="width:28%;">1. Pendahuluan<br><small style="font-weight:normal;">(Berkesadaran / Mindful)</small></th>
+            <td class="pre-line" id="outKegiatanAwal">-</td>
+          </tr>
+          <tr>
+            <th>2. Kegiatan Inti<br><small style="font-weight:normal;">(Bermakna &amp; Menggembirakan)</small></th>
+            <td class="pre-line" id="outKegiatanInti">-</td>
+          </tr>
+          <tr>
+            <th>3. Penutup<br><small style="font-weight:normal;">(Refleksi &amp; Umpan Balik)</small></th>
+            <td class="pre-line" id="outKegiatanPenutup">-</td>
+          </tr>
+        </table>
+
+        <!-- D. LEMBAR KERJA PESERTA DIDIK (LKPD) -->
+        <div class="sec-header">D. Lembar Kerja Peserta Didik (LKPD)</div>
+        <table class="doc-table">
+          <tr>
+            <th style="width:28%;">Petunjuk Pengerjaan</th>
+            <td class="pre-line" id="outLkpdPetunjuk">-</td>
+          </tr>
+          <tr>
+            <th>Aktivitas &amp; Tugas Siswa</th>
+            <td class="pre-line" id="outLkpdTugas">-</td>
+          </tr>
+        </table>
+
+        <!-- E. ASESMEN & RUBRIK PENILAIAN -->
+        <div class="sec-header">E. Asesmen &amp; Rubrik Penilaian</div>
+        <table class="doc-table">
+          <tr>
+            <th style="width:28%;">Instrumen Soal / Evaluasi</th>
+            <td class="pre-line" id="outAsesmenFormatif">-</td>
+          </tr>
+          <tr>
+            <th>Rubrik &amp; Kriteria</th>
+            <td class="pre-line" id="outRubrikPenilaian">-</td>
+          </tr>
+        </table>
+
+        <!-- F. KISI-KISI SOAL PENILAIAN -->
+        <div class="sec-header">F. Kisi-Kisi Soal Penilaian</div>
+        <table class="doc-table kisi-table">
+          <thead>
+            <tr>
+              <th style="width:5%;text-align:center;">No</th>
+              <th style="width:26%;">Tujuan Pembelajaran</th>
+              <th style="width:34%;">Indikator Soal</th>
+              <th style="width:12%;text-align:center;">Level</th>
+              <th style="width:15%;text-align:center;">Bentuk Soal</th>
+              <th style="width:8%;text-align:center;">No. Soal</th>
+            </tr>
+          </thead>
+          <tbody id="outKisiBody"></tbody>
+        </table>
+
+        <!-- KOLOM TANDA TANGAN PENGESAHAN -->
+        <table class="ttd-table">
+          <tr>
+            <td>
+              Mengetahui,<br>
+              Kepala Sekolah
+              <br><br><br><br>
+              <strong id="outNamaKepsek"><u>(........................................)</u></strong><br>
+              <span id="outNipKepsek">NIP. -</span>
+            </td>
+            <td>
+              <span id="outKotaTanggal">...................., .................... 2026</span><br>
+              Guru Mata Pelajaran / Kelas
+              <br><br><br><br>
+              <strong id="outNamaGuruTtd"><u>(........................................)</u></strong><br>
+              <span id="outNipGuruTtd">NIP. -</span>
+            </td>
+          </tr>
+        </table>
+      </article>
+    </section>
+
+  </main>
+
+  <script>
+    /* =====================================================================
+       1. KONFIGURASI PENYIMPANAN & BANK CONTOH MATERI LINTAS FASE
+       ===================================================================== */
+    const STORAGE_KEY = 'generator_perangkat_ajar_ai_v4';
+    const API_KEY_STORAGE = 'gemini_api_key_personal_v1';
+
+    const DEFAULT_KISI = [
+      {
+        tp: 'Membedakan sifat benda padat, cair, dan gas',
+        indikator: 'Disajikan contoh peristiwa sehari-hari, peserta didik dapat menentukan sifat wujud zat dengan tepat.',
+        level: 'C2 (Memahami)',
+        bentuk: 'Uraian Singkat',
+        nomor: '1'
+      },
+      {
+        tp: 'Menganalisis peristiwa perubahan wujud zat akibat kalor',
+        indikator: 'Peserta didik dapat menjelaskan penyebab terjadinya peristiwa mengembun pada dinding luar gelas dingin.',
+        level: 'C4 (Menganalisis)',
+        bentuk: 'Uraian',
+        nomor: '2 & 3'
+      }
+    ];
+
+    const DEFAULT_STATE = {
+      showKop: true,
+      logoKiri: '',
+      logoKanan: '',
+      instansi: 'PEMERINTAH KABUPATEN / DINAS PENDIDIKAN',
+      namaSekolah: 'NAMA SATUAN PENDIDIKAN',
+      alamatSekolah: 'Jl. Pendidikan No. 1 • Telp. (000) 000000 • Email: sekolah@belajar.id',
+      namaGuru: 'Nama Guru Penyusun, S.Pd.',
+      nipGuru: '-',
+      namaKepsek: 'Nama Kepala Sekolah, M.Pd.',
+      nipKepsek: '-',
+      kotaTanggal: 'Kota/Kabupaten, Juli 2026',
+      tahunAjaran: '2026/2027',
+      mapel: 'Ilmu Pengetahuan Alam dan Sosial (IPAS)',
+      faseKelas: 'Fase B / Kelas IV (Empat) / Semester 1 (Ganjil)',
+      materiPokok: 'Wujud Zat dan Perubahannya di Sekitar Kita',
+      alokasiWaktu: '2 JP (2 x 35 Menit)',
+      profil: ['Keimanan & Ketakwaan', 'Penalaran Kritis', 'Kolaborasi', 'Komunikasi'],
+      modelBelajar: 'Problem Based Learning (PBL) dengan Pendekatan Pembelajaran Mendalam (Deep Learning)',
+      cp: 'Peserta didik mengidentifikasi proses perubahan wujud zat dan perubahan bentuk energi dalam kehidupan sehari-hari melalui pengamatan dan percobaan sederhana.',
+      tp: '1. Peserta didik mampu membedakan sifat benda padat, cair, dan gas melalui pengamatan langsung.\n2. Peserta didik mampu menganalisis peristiwa mencair, membeku, dan menguap dalam kehidupan sehari-hari.',
+      ringkasanMateri: '• Zat memiliki massa dan menempati ruang. Wujud zat terdiri atas padat (bentuk tetap), cair (mengikuti wadah), dan gas (mengisi seluruh ruang).\n• Perubahan wujud dipengaruhi oleh kalor (panas): menyerap kalor menyebabkan mencair, menguap, dan menyublim; melepas kalor menyebabkan membeku, mengembun, dan mengkristal.',
+      kegiatanAwal: '1. Guru membuka kelas dengan salam, doa bersama, dan mengecek kehadiran serta kesiapan perasaan siswa (mindful).\n2. Pertanyaan pemantik: "Mengapa es batu yang diletakkan di atas meja lama-kelamaan berubah menjadi air?"\n3. Guru menyampaikan tujuan pembelajaran dan manfaatnya dalam kehidupan sehari-hari.',
+      kegiatanInti: '1. Orientasi Masalah: Siswa mengamati video/demonstrasi es batu dan mentega yang dipanaskan.\n2. Pengorganisasian Kelompok: Siswa dibagi menjadi kelompok kecil (4-5 orang) dan menerima LKPD.\n3. Penyelidikan Bermakna: Setiap kelompok melakukan pengamatan langsung terhadap benda padat, cair, dan perubahan wujudnya.\n4. Penyajian & Diskusi: Kelompok mempresentasikan hasil temuan dengan antusias (menggembirakan) dan kelompok lain memberi tanggapan.',
+      kegiatanPenutup: '1. Siswa bersama guru menyimpulkan konsep utama perubahan wujud zat.\n2. Refleksi singkat: siswa menuliskan satu hal baru yang dipahami hari ini.\n3. Guru memberikan umpan balik, apresiasi, dan menutup pelajaran dengan doa.',
+      lkpdPetunjuk: '1. Tuliskan nama kelompok dan anggota pada kolom yang tersedia.\n2. Amati benda-benda di sekitar kelas dan lakukan percobaan sesuai arahan guru.\n3. Diskusikan jawaban bersama teman kelompokmu dengan teliti.',
+      lkpdTugas: 'Tugas 1: Kelompokkan 6 benda di sekitarmu ke dalam tabel wujud Padat, Cair, dan Gas!\nTugas 2: Jelaskan apa yang terjadi jika kapur barus dibiarkan di lemari terbuka selama beberapa hari!',
+      asesmenFormatif: '1. Sebutkan 3 contoh peristiwa menguap dalam kegiatan rumah tangga sehari-hari!\n2. Mengapa titik-titik air muncul di bagian luar gelas yang berisi air dingin?\n3. Jelaskan perbedaan sifat bentuk antara benda padat dan benda cair!',
+      rubrikPenilaian: '• Skor 4 (Sangat Baik): Menjelaskan konsep dengan tepat, lengkap, dan disertai contoh nyata.\n• Skor 3 (Baik): Menjelaskan konsep dengan tepat namun contoh masih terbatas.\n• Skor 2 (Cukup): Penjelasan masih kurang tepat dan memerlukan bimbingan guru.',
+      kisiKisi: JSON.parse(JSON.stringify(DEFAULT_KISI))
+    };
+
+    const PRESETS = {
+      pai_k1: {
+        mapel: 'Pendidikan Agama Islam dan Budi Pekerti',
+        faseKelas: 'Fase A / Kelas I (Satu) / Semester 1 (Ganjil)',
+        materiPokok: 'Mengenal Rukun Islam dan Dua Kalimat Syahadat',
+        alokasiWaktu: '3 JP (3 x 35 Menit)',
+        cp: 'Peserta didik mengenal rukun iman kepada Allah melalui nama-namanya yang agung (asmaulhusna) dan mengenal para nabi dan rasul Allah yang wajib diimani serta rukun Islam.',
+        tp: '1. Peserta didik mampu menyebutkan lima rukun Islam secara berurutan dengan benar.\n2. Peserta didik mampu melafalkan dua kalimat syahadat beserta artinya dengan lancar.',
+        ringkasanMateri: '• Rukun Islam ada lima: (1) Mengucapkan dua kalimat syahadat, (2) Mendirikan salat lima waktu, (3) Membayar zakat, (4) Berpuasa di bulan Ramadan, (5) Menunaikan ibadah haji bagi yang mampu.\n• Syahadatain terdiri atas Syahadat Tauhid (kesaksian bahwa tiada Tuhan selain Allah) dan Syahadat Rasul (kesaksian bahwa Nabi Muhammad utusan Allah).',
+        lkpdTugas: '1. Urutkan kartu gambar kelima Rukun Islam dari nomor 1 sampai 5!\n2. Tebalkan tulisan kaligrafi dua kalimat syahadat dan bacakan di depan teman sebangkumu!',
+        asesmenFormatif: '1. Ada berapakah jumlah Rukun Islam? Sebutkan secara urut!\n2. Apa rukun Islam yang kedua dan ketiga?\n3. Bacakan dua kalimat syahadat beserta artinya!',
+        kisiKisi: [
+          { tp: 'Menyebutkan lima rukun Islam secara berurutan', indikator: 'Peserta didik dapat menyebutkan urutan lima rukun Islam dengan benar.', level: 'C1 (Mengingat)', bentuk: 'Lisan / Isian', nomor: '1 & 2' },
+          { tp: 'Melafalkan dua kalimat syahadat beserta artinya', indikator: 'Peserta didik mampu melafalkan syahadat tauhid dan rasul beserta terjemahannya.', level: 'C2 (Memahami)', bentuk: 'Praktik Lisan', nomor: '3' }
+        ]
+      },
+      mtk_k1: {
+        mapel: 'Matematika',
+        faseKelas: 'Fase A / Kelas I (Satu) / Semester 1 (Ganjil)',
+        materiPokok: 'Penjumlahan Bilangan Cacah sampai 20 dalam Kehidupan Sehari-hari',
+        alokasiWaktu: '2 JP (2 x 35 Menit)',
+        cp: 'Peserta didik dapat melakukan operasi penjumlahan dan pengurangan menggunakan benda-benda konkret yang banyaknya sampai 20.',
+        tp: '1. Peserta didik mampu menghitung hasil penjumlahan dua bilangan sampai 20 menggunakan benda konkret.\n2. Peserta didik mampu menyelesaikan soal cerita sederhana terkait penjumlahan.',
+        ringkasanMateri: '• Penjumlahan adalah menggabungkan dua kelompok benda menjadi satu kelompok yang lebih banyak.\n• Simbol penjumlahan adalah tanda tambah (+) dan hasil akhirnya ditunjukkan dengan tanda sama dengan (=).',
+        lkpdTugas: '1. Hitunglah jumlah stik es krim merah (8 buah) digabung dengan stik es krim biru (7 buah)!\n2. Ani memiliki 9 pensil, lalu Ibu membelikan 5 pensil lagi. Berapa jumlah pensil Ani sekarang?',
+        asesmenFormatif: '1. Hitunglah hasil dari 7 + 6 = ...\n2. Di keranjang ada 11 jeruk, lalu dimasukkan lagi 4 jeruk. Berapa jumlah seluruh jeruk di keranjang?',
+        kisiKisi: [
+          { tp: 'Menghitung hasil penjumlahan dua bilangan sampai 20', indikator: 'Disajikan operasi hitung penjumlahan dua bilangan cacah, siswa dapat menentukan hasilnya.', level: 'C2 (Memahami)', bentuk: 'Isian Singkat', nomor: '1' },
+          { tp: 'Menyelesaikan soal cerita sederhana terkait penjumlahan', indikator: 'Disajikan soal cerita kontekstual, siswa dapat menghitung total benda dengan tepat.', level: 'C3 (Menerapkan)', bentuk: 'Uraian Singkat', nomor: '2' }
+        ]
+      },
+      pai_k4: {
+        mapel: 'Pendidikan Agama Islam dan Budi Pekerti',
+        faseKelas: 'Fase B / Kelas IV (Empat) / Semester 1 (Ganjil)',
+        materiPokok: 'Teladan Mulia Lima Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min)',
+        alokasiWaktu: '3 JP (3 x 35 Menit)',
+        cp: 'Peserta didik memahami sifat-sifat bagi Allah, beberapa asmaulhusna, mengenal kitab-kitab Allah, para nabi dan rasul Allah yang wajib diimani.',
+        tp: '1. Peserta didik mampu menjelaskan arti lima Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min) dengan benar.\n2. Peserta didik mampu mempraktikkan perilaku terpuji sebagai cerminan meneladani Asmaulhusna di sekolah dan rumah.',
+        ringkasanMateri: '• Al-Malik (Maharaja): Allah menguasai seluruh alam semesta; diteladani dengan menahan diri dari sifat sombong.\n• Al-Aziz (Mahamulia): Allah pemilik kemuliaan; diteladani dengan menjaga kehormatan diri dan pantang menyerah.\n• Al-Quddus (Mahasuci): Allah bebas dari segala kekurangan; diteladani dengan menjaga kebersihan hati, lisan, dan lingkungan.\n• As-Salam (Mahasejahtera): Allah pemberi keselamatan; diteladani dengan menyebarkan kedamaian dan menghindari pertengkaran.\n• Al-Mu’min (Maha Pemberi Keamanan): Allah memberi rasa aman; diteladani dengan tidak mengganggu teman.',
+        lkpdTugas: '1. Pasangkan lafaz Asmaulhusna dengan artinya secara tepat!\n2. Tuliskan 2 contoh perbuatan nyata di kelas yang mencerminkan sifat As-Salam dan Al-Quddus!',
+        asesmenFormatif: '1. Apa arti dari Asmaulhusna Al-Quddus dan bagaimana cara kita meneladaninya di sekolah?\n2. Mengapa seorang muslim tidak boleh bersikap sombong setelah mempelajari sifat Al-Malik?',
+        kisiKisi: [
+          { tp: 'Menjelaskan arti lima Asmaulhusna dengan benar', indikator: 'Peserta didik dapat menjelaskan arti Al-Quddus beserta contoh penerapannya di lingkungan sekolah.', level: 'C2 (Memahami)', bentuk: 'Uraian', nomor: '1' },
+          { tp: 'Mempraktikkan perilaku terpuji cerminan Asmaulhusna', indikator: 'Disajikan studi kasus sikap sehari-hari, peserta didik dapat menganalisis alasan menghindari sifat sombong berdasarkan Al-Malik.', level: 'C4 (Menganalisis)', bentuk: 'Uraian', nomor: '2' }
+        ]
+      },
+      ipas_k4: { ...DEFAULT_STATE },
+      mtk_k4: {
+        mapel: 'Matematika',
+        faseKelas: 'Fase B / Kelas IV (Empat) / Semester 1 (Ganjil)',
+        materiPokok: 'Pecahan Senilai dan Perbandingan Pecahan Sederhana',
+        alokasiWaktu: '2 JP (2 x 35 Menit)',
+        cp: 'Peserta didik dapat membandingkan dan mengurutkan antar-pecahan dengan pembilang satu dan antar-pecahan dengan penyebut yang sama, serta mengenali pecahan senilai.',
+        tp: '1. Peserta didik mampu menentukan pecahan senilai menggunakan media kertas lipat atau gambar.\n2. Peserta didik mampu menyelesaikan masalah sehari-hari yang berkaitan dengan perbandingan pecahan.',
+        ringkasanMateri: '• Pecahan senilai adalah pecahan yang memiliki nilai sama meskipun pembilang dan penyebutnya berbeda (contoh: 1/2 = 2/4 = 3/6).\n• Pecahan senilai diperoleh dengan mengalikan atau membagi pembilang dan penyebut dengan bilangan yang sama.',
+        lkpdTugas: '1. Lipatlah selembar kertas menjadi 2 bagian sama besar, arsir 1 bagian. Lipat lagi menjadi 4 bagian, berapa bagian yang terarsir sekarang?\n2. Bandingkan mana yang lebih besar antara 2/3 bagian kue dan 1/3 bagian kue!',
+        asesmenFormatif: '1. Tuliskan dua pecahan yang senilai dengan 2/5!\n2. Ibu memotong semangka menjadi 8 bagian sama besar. Siti memakan 2 bagian dan Budi memakan 3 bagian. Siapa yang memakan semangka lebih banyak?',
+        kisiKisi: [
+          { tp: 'Menentukan pecahan senilai', indikator: 'Peserta didik dapat menuliskan dua bentuk pecahan yang senilai dengan pecahan biasa yang diberikan.', level: 'C3 (Menerapkan)', bentuk: 'Isian Singkat', nomor: '1' },
+          { tp: 'Menyelesaikan masalah perbandingan pecahan', indikator: 'Disajikan soal cerita pembagian benda, peserta didik dapat membandingkan dua pecahan berpenyebut sama.', level: 'C4 (Menganalisis)', bentuk: 'Uraian', nomor: '2' }
+        ]
+      },
+      pkn_k4: {
+        mapel: 'Pendidikan Pancasila',
+        faseKelas: 'Fase B / Kelas IV (Empat) / Semester 2 (Genap)',
+        materiPokok: 'Gotong Royong dalam Keberagaman Budaya di Lingkungan Sekitar',
+        alokasiWaktu: '2 JP (2 x 35 Menit)',
+        cp: 'Peserta didik mampu menampilkan sikap kerja sama dalam berbagai bentuk keberagaman suku bangsa, sosial, dan budaya di Indonesia yang terikat persatuan dan kesatuan.',
+        tp: '1. Peserta didik mampu mengidentifikasi bentuk-bentuk kegiatan gotong royong di sekolah dan masyarakat.\n2. Peserta didik mampu menunjukkan sikap saling menghargai teman yang berbeda latar belakang budaya.',
+        ringkasanMateri: '• Gotong royong adalah bekerja bersama-sama untuk mencapai tujuan bersama secara sukarela.\n• Manfaat gotong royong antara lain pekerjaan berat menjadi ringan, cepat selesai, dan mempererat persatuan dalam keberagaman.',
+        lkpdTugas: '1. Sebutkan 3 contoh tradisi gotong royong dari berbagai daerah di Indonesia!\n2. Buatlah rencana jadwal piket kelas yang adil dan melibatkan seluruh anggota kelompok!',
+        asesmenFormatif: '1. Mengapa gotong royong sangat penting diterapkan di lingkungan masyarakat yang beragam?\n2. Bagaimana sikapmu jika dalam kelompok kerja bakti ada teman yang berasal dari suku berbeda?',
+        kisiKisi: [
+          { tp: 'Mengidentifikasi bentuk dan manfaat gotong royong', indikator: 'Peserta didik dapat menjelaskan alasan pentingnya gotong royong dalam keberagaman masyarakat.', level: 'C2 (Memahami)', bentuk: 'Uraian', nomor: '1' },
+          { tp: 'Menunjukkan sikap menghargai keberagaman budaya', indikator: 'Disajikan situasi kerja kelompok heterogen, peserta didik dapat menentukan sikap toleransi yang tepat.', level: 'C3 (Menerapkan)', bentuk: 'Uraian', nomor: '2' }
+        ]
+      },
+      bindo_k5: {
+        mapel: 'Bahasa Indonesia',
+        faseKelas: 'Fase C / Kelas V (Lima) / Semester 1 (Ganjil)',
+        materiPokok: 'Memahami Informasi dan Kosakata Baru dalam Teks Eksplanasi',
+        alokasiWaktu: '2 JP (2 x 35 Menit)',
+        cp: 'Peserta didik mampu menganalisis informasi berupa fakta, prosedur dengan mengidentifikasikan ciri objek dan urutan proses kejadian dari berbagai tipe teks informasional.',
+        tp: '1. Peserta didik mampu menemukan ide pokok pada setiap paragraf teks eksplanasi.\n2. Peserta didik mampu menuliskan kembali ringkasan urutan kejadian menggunakan kalimat efektif.',
+        ringkasanMateri: '• Teks eksplanasi adalah teks yang menjelaskan proses terjadinya suatu fenomena alam, sosial, atau ilmu pengetahuan.\n• Struktur teks eksplanasi terdiri atas pernyataan umum, deretan penjelas (sebab-akibat), dan interpretasi/kesimpulan.',
+        lkpdTugas: '1. Bacalah teks "Proses Terjadinya Pelangi", lalu tandai kata-kata sulit dan cari maknanya!\n2. Tuliskan ide pokok paragraf 1, 2, dan 3 ke dalam peta pikiran!',
+        asesmenFormatif: '1. Apa ciri utama yang membedakan teks eksplanasi dengan teks cerita fiksi?\n2. Buatlah 1 paragraf singkat tentang penyebab banjir di lingkungan perkotaan!',
+        kisiKisi: [
+          { tp: 'Menemukan ide pokok dan ciri teks eksplanasi', indikator: 'Peserta didik dapat membedakan karakteristik teks eksplanasi dengan teks fiksi berdasarkan strukturnya.', level: 'C2 (Memahami)', bentuk: 'Uraian', nomor: '1' },
+          { tp: 'Menuliskan ringkasan urutan kejadian dengan kalimat efektif', indikator: 'Peserta didik dapat menyusun satu paragraf eksplanasi singkat mengenai fenomena lingkungan.', level: 'C4 (Menganalisis)', bentuk: 'Uraian', nomor: '2' }
+        ]
+      },
+      ipas_k5: {
+        mapel: 'Ilmu Pengetahuan Alam dan Sosial (IPAS)',
+        faseKelas: 'Fase C / Kelas V (Lima) / Semester 2 (Genap)',
+        materiPokok: 'Organ Pernapasan Manusia dan Cara Menjaga Kesehatannya',
+        alokasiWaktu: '3 JP (3 x 35 Menit)',
+        cp: 'Peserta didik melakukan simulasi dengan menggunakan gambar/bagan/alat/media sederhana tentang sistem organ tubuh manusia (sistem pernapasan) yang dikaitkan dengan cara menjaga kesehatan organ tubuhnya.',
+        tp: '1. Peserta didik mampu mengurutkan organ pernapasan manusia beserta fungsinya secara tepat.\n2. Peserta didik mampu menganalisis gangguan pada sistem pernapasan dan upaya pencegahannya.',
+        ringkasanMateri: '• Urutan saluran pernapasan manusia: Rongga hidung -> Faring -> Laring -> Trakea (batang tenggorokan) -> Bronkus -> Bronkiolus -> Alveolus (tempat pertukaran O2 dan CO2).\n• Kesehatan organ pernapasan dijaga dengan menghindari asap rokok/polusi, memakai masker saat berdebu, dan berolahraga teratur.',
+        lkpdTugas: '1. Lengkapi bagan alur masuknya udara pernapasan mulai dari hidung hingga alveolus!\n2. Diskusikan dampak kabut asap bagi paru-paru dan tuliskan 3 langkah pencegahannya!',
+        asesmenFormatif: '1. Jelaskan fungsi rambut halus dan selaput lendir di dalam rongga hidung!\n2. Di bagian organ manakah terjadi pertukaran oksigen dan karbon dioksida?',
+        kisiKisi: [
+          { tp: 'Mengurutkan organ pernapasan manusia beserta fungsinya', indikator: 'Peserta didik dapat menjelaskan fungsi penyaringan udara pada rongga hidung dan lokasi pertukaran gas.', level: 'C2 (Memahami)', bentuk: 'Uraian', nomor: '1 & 2' }
+        ]
+      },
+      pai_k7: {
+        mapel: 'Pendidikan Agama Islam dan Budi Pekerti',
+        faseKelas: 'Fase D / Kelas VII (Tujuh) / Semester 1 (Ganjil)',
+        materiPokok: 'Menghadirkan Kedamaian Melalui Sujud Syukur, Sujud Sahwi, dan Sujud Tilawah',
+        alokasiWaktu: '3 JP (3 x 40 Menit)',
+        cp: 'Peserta didik memahami internalisasi nilai-nilai dalam sujud dan ibadah salat, memahami konsep muamalah, riba, rukhsah, serta mengenal beberapa mazhab fikih.',
+        tp: '1. Peserta didik mampu membedakan ketentuan dan sebab pelaksanaan sujud syukur, sujud sahwi, dan sujud tilawah.\n2. Peserta didik mampu mempraktikkan tata cara sujud syukur, sahwi, dan tilawah dengan bacaan yang benar.',
+        ringkasanMateri: '• Sujud Syukur: Dilakukan di luar salat ketika mendapat nikmat besar atau terhindar dari musibah.\n• Sujud Sahwi: Dilakukan dua kali sebelum salam karena lupa/ragu jumlah rakaat atau meninggalkan sunah ab’ad dalam salat.\n• Sujud Tilawah: Dilakukan di dalam atau luar salat ketika membaca atau mendengar ayat-ayat sajdah.',
+        lkpdTugas: '1. Buatlah tabel perbandingan antara Sujud Syukur, Sujud Sahwi, dan Sujud Tilawah dari segi waktu dan sebab pelaksanaannya!\n2. Praktikkan tata cara sujud sahwi secara berpasangan!',
+        asesmenFormatif: '1. Jelaskan perbedaan mendasar antara sebab dilakukannya sujud sahwi dan sujud tilawah!\n2. Bagaimana tata cara melakukan sujud syukur ketika menerima kabar kelulusan?',
+        kisiKisi: [
+          { tp: 'Membedakan ketentuan sujud syukur, sahwi, dan tilawah', indikator: 'Peserta didik dapat membandingkan penyebab pelaksanaan sujud sahwi dan sujud tilawah.', level: 'C4 (Menganalisis)', bentuk: 'Uraian', nomor: '1' },
+          { tp: 'Mempraktikkan tata cara sujud sesuai ketentuan fikih', indikator: 'Disajikan ilustrasi mendapat nikmat, peserta didik dapat menjelaskan urutan tata cara sujud syukur.', level: 'C3 (Menerapkan)', bentuk: 'Uraian', nomor: '2' }
+        ]
+      }
+    };
+
+    let appState = loadFromStorage();
+    let selectedSuggestedTopic = '';
+
+    /* =====================================================================
+       2. INTEGRASI GEMINI API (PENYUSUNAN MENDALAM OTOMATIS)
+       ===================================================================== */
+    function initApiKeyUI() {
+      const savedKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      const keyInput = document.getElementById('geminiApiKey');
+      keyInput.value = savedKey;
+      updateApiBadge(savedKey);
+
+      keyInput.addEventListener('input', () => {
+        const val = keyInput.value.trim();
+        localStorage.setItem(API_KEY_STORAGE, val);
+        updateApiBadge(val);
+      });
+
+      document.getElementById('btnToggleKey').addEventListener('click', () => {
+        keyInput.type = keyInput.type === 'password' ? 'text' : 'password';
+      });
+    }
+
+    function updateApiBadge(key) {
+      const badge = document.getElementById('aiStatusBadge');
+      if (key && key.length > 10) {
+        badge.textContent = 'AI Gemini Siap';
+        badge.style.background = '#059669';
+      } else {
+        badge.textContent = 'Mode Offline';
+        badge.style.background = '#6d28d9';
+      }
+    }
+
+    async function generateWithGeminiAI(rawText) {
+      const apiKey = document.getElementById('geminiApiKey').value.trim();
+      const cleanText = rawText.trim();
+
+      if (!cleanText) {
+        alert('Silakan tempelkan teks materi atau topik pelajaran terlebih dahulu!');
+        return;
+      }
+
+      if (!apiKey) {
+        const useOffline = confirm(
+          'Kolom API Key Gemini masih kosong.\n\nKlik OK untuk menyusun perangkat ajar menggunakan Mode Offline Cepat, atau klik Cancel untuk mengisi API Key terlebih dahulu.'
+        );
+        if (useOffline) {
+          parseRawMateriOffline(cleanText);
+        } else {
+          document.getElementById('geminiApiKey').focus();
+        }
+        return;
+      }
+
+      const btnAI = document.getElementById('btnGenerateAI');
+      const loadingBar = document.getElementById('aiLoadingBar');
+      btnAI.disabled = true;
+      loadingBar.classList.add('visible');
+
+      const systemPrompt = `Anda adalah Pakar Kurikulum Merdeka & Pendekatan Pembelajaran Mendalam (Deep Learning) di Indonesia.
+Tugas Anda adalah menganalisis teks materi yang diberikan pengguna dan menyusunnya menjadi Modul Ajar lengkap, autentik, kontekstual, dan siap cetak.
+
+ATURAN PENTING:
+1. Deteksi otomatis Mata Pelajaran, Fase (Fase A/B/C/D/E/F), Kelas, Semester (Semester 1 (Ganjil) atau Semester 2 (Genap)), dan 3 alternatif Judul Materi/Topik terbaik.
+2. Susun Tujuan Pembelajaran (TP) dengan kaidah ABCD (Audience, Behavior, Condition, Degree) yang operasional.
+3. Susun Langkah Pembelajaran menggunakan pendekatan Pembelajaran Mendalam (Deep Learning):
+   - Pendahuluan: Berkesadaran (Mindful) & apersepsi bermakna.
+   - Kegiatan Inti: Bermakna (Meaningful) & Menggembirakan (Joyful) sesuai sintaks Problem Based Learning / Discovery Learning.
+   - Penutup: Refleksi mendalam, kesimpulan, dan umpan balik.
+4. Susun LKPD eksploratif (bukan sekadar menyalin teks), Soal Evaluasi (3-5 soal HOTS & LOTS bervariasi), Rubrik Penilaian terukur, serta Kisi-Kisi Soal yang selaras dengan soal evaluasi.
+5. Gunakan bahasa Indonesia baku, komunikatif, dan ramah guru.`;
+
+      const responseSchema = {
+        type: 'OBJECT',
+        properties: {
+          mapel: { type: 'STRING' },
+          fase: { type: 'STRING', description: 'Contoh: Fase B' },
+          kelas: { type: 'STRING', description: 'Contoh: Kelas IV (Empat)' },
+          semester: { type: 'STRING', description: 'Contoh: Semester 1 (Ganjil)' },
+          alokasiWaktu: { type: 'STRING', description: 'Contoh: 2 JP (2 x 35 Menit)' },
+          topikUtama: { type: 'STRING' },
+          opsiTopik: {
+            type: 'ARRAY',
+            items: { type: 'STRING' },
+            description: '3 pilihan judul topik materi'
+          },
+          dimensiProfil: {
+            type: 'ARRAY',
+            items: { type: 'STRING' },
+            description: 'Pilih 3-4 dari: Keimanan & Ketakwaan, Kewargaan, Penalaran Kritis, Kreativitas, Kolaborasi, Kemandirian, Kesehatan, Komunikasi'
+          },
+          cp: { type: 'STRING' },
+          tp: { type: 'STRING' },
+          ringkasanMateri: { type: 'STRING' },
+          kegiatanAwal: { type: 'STRING' },
+          kegiatanInti: { type: 'STRING' },
+          kegiatanPenutup: { type: 'STRING' },
+          lkpdPetunjuk: { type: 'STRING' },
+          lkpdTugas: { type: 'STRING' },
+          asesmenFormatif: { type: 'STRING' },
+          rubrikPenilaian: { type: 'STRING' },
+          kisiKisi: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                tp: { type: 'STRING' },
+                indikator: { type: 'STRING' },
+                level: { type: 'STRING' },
+                bentuk: { type: 'STRING' },
+                nomor: { type: 'STRING' }
+              },
+              required: ['tp', 'indikator', 'level', 'bentuk', 'nomor']
+            }
+          }
+        },
+        required: [
+          'mapel', 'fase', 'kelas', 'semester', 'alokasiWaktu', 'topikUtama', 'opsiTopik',
+          'dimensiProfil', 'cp', 'tp', 'ringkasanMateri', 'kegiatanAwal', 'kegiatanInti',
+          'kegiatanPenutup', 'lkpdPetunjuk', 'lkpdTugas', 'asesmenFormatif', 'rubrikPenilaian', 'kisiKisi'
+        ]
+      };
+
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: `Susun perangkat ajar lengkap dari materi berikut:\n\n${cleanText}` }] }],
+            generationConfig: {
+              temperature: 0.4,
+              responseMimeType: 'application/json',
+              responseSchema: responseSchema
+            }
+          })
+        });
+
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}));
+          throw new Error(errData.error?.message || `HTTP Error ${response.status}`);
+        }
+
+        const data = await response.json();
+        const jsonText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!jsonText) throw new Error('Respons AI kosong.');
+
+        const aiResult = JSON.parse(jsonText);
+
+        appState.mapel = aiResult.mapel || appState.mapel;
+        appState.faseKelas = `${aiResult.fase} / ${aiResult.kelas} / ${aiResult.semester}`;
+        appState.materiPokok = aiResult.topikUtama || appState.materiPokok;
+        appState.alokasiWaktu = aiResult.alokasiWaktu || appState.alokasiWaktu;
+        if (Array.isArray(aiResult.dimensiProfil) && aiResult.dimensiProfil.length) {
+          appState.profil = aiResult.dimensiProfil;
+        }
+        appState.cp = aiResult.cp || '';
+        appState.tp = aiResult.tp || '';
+        appState.ringkasanMateri = aiResult.ringkasanMateri || '';
+        appState.kegiatanAwal = aiResult.kegiatanAwal || '';
+        appState.kegiatanInti = aiResult.kegiatanInti || '';
+        appState.kegiatanPenutup = aiResult.kegiatanPenutup || '';
+        appState.lkpdPetunjuk = aiResult.lkpdPetunjuk || appState.lkpdPetunjuk;
+        appState.lkpdTugas = aiResult.lkpdTugas || '';
+        appState.asesmenFormatif = aiResult.asesmenFormatif || '';
+        appState.rubrikPenilaian = aiResult.rubrikPenilaian || '';
+        if (Array.isArray(aiResult.kisiKisi) && aiResult.kisiKisi.length) {
+          appState.kisiKisi = aiResult.kisiKisi;
+        }
+
+        showSuggestionCard({
+          mapel: aiResult.mapel,
+          fase: aiResult.fase,
+          kelas: aiResult.kelas,
+          semester: aiResult.semester,
+          topics: Array.isArray(aiResult.opsiTopik) && aiResult.opsiTopik.length
+            ? aiResult.opsiTopik
+            : [aiResult.topikUtama]
+        });
+
+        renderAll();
+        saveToStorage();
+        alert('✨ Berhasil! Perangkat ajar mendalam, LKPD, evaluasi, dan kisi-kisi soal telah disusun oleh Gemini AI.');
+      } catch (err) {
+        console.error('Gemini API Error:', err);
+        const fallback = confirm(
+          `Gagal terhubung ke Gemini AI (${err.message}).\n\nApakah Anda ingin menyusun menggunakan Mode Offline Cepat sebagai gantinya?`
+        );
+        if (fallback) {
+          parseRawMateriOffline(cleanText);
+        }
+      } finally {
+        btnAI.disabled = false;
+        loadingBar.classList.remove('visible');
+      }
+    }
+
+    /* =====================================================================
+       3. MESIN ANALISIS MATERI OFFLINE (SARAN MAPEL, FASE, KELAS, SMT, TOPIK)
+       ===================================================================== */
+    function analyzeRawMateri(rawText) {
+      const text = rawText.trim();
+      const lower = text.toLowerCase();
+
+      const mapelRules = [
+        { name: 'Pendidikan Agama Islam dan Budi Pekerti', keys: ['allah', 'rasul', 'nabi', 'shalat', 'salat', 'zakat', 'puasa', 'asmaulhusna', 'al-qur', 'quran', 'surah', 'hadis', 'akhlak', 'wudu', 'rukun islam', 'rukun iman', 'hijrah', 'tauhid', 'sujud'] },
+        { name: 'Ilmu Pengetahuan Alam dan Sosial (IPAS)', keys: ['ekosistem', 'fotosintesis', 'wujud zat', 'energi', 'gaya', 'magnet', 'siklus air', 'tumbuhan', 'hewan', 'tata surya', 'organ tubuh', 'pernapasan', 'pencernaan', 'bentang alam', 'sumber daya alam'] },
+        { name: 'Matematika', keys: ['pecahan', 'bilangan', 'perkalian', 'pembagian', 'bangun datar', 'bangun ruang', 'luas', 'keliling', 'volume', 'sudut', 'simetri', 'diagram', 'statistika', 'aljabar', 'kpk', 'fpb'] },
+        { name: 'Bahasa Indonesia', keys: ['paragraf', 'ide pokok', 'kalimat utama', 'puisi', 'pantun', 'cerita', 'dongeng', 'teks eksplanasi', 'teks persuasi', 'wawancara', 'kosakata', 'imbuhan', 'sinonim', 'antonim', 'pidato'] },
+        { name: 'Pendidikan Pancasila', keys: ['pancasila', 'garuda', 'sila ke', 'hak dan kewajiban', 'musyawarah', 'gotong royong', 'bhinneka', 'keberagaman', 'norma', 'aturan', 'konstitusi', 'uud 1945'] },
+        { name: 'Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK)', keys: ['lokomotor', 'nonlokomotor', 'manipulatif', 'kebugaran jasmani', 'senam', 'atletik', 'sepak bola', 'bola voli', 'bulu tangkis', 'renang', 'pemanasan'] },
+        { name: 'Seni Rupa / Seni Budaya', keys: ['warna primer', 'sketsa', 'tekstur', 'kolase', 'montase', 'mozaik', 'ritme', 'nada', 'melodi', 'tari daerah', 'batik', 'karya seni'] },
+        { name: 'Bahasa Inggris', keys: ['vocabulary', 'greeting', 'tense', 'verb', 'noun', 'adjective', 'my family', 'numbers', 'colors', 'animals', 'preposition', 'english'] }
+      ];
+
+      let detectedMapel = 'Mata Pelajaran Umum / Tematik';
+      let maxScore = 0;
+      mapelRules.forEach(rule => {
+        let score = 0;
+        rule.keys.forEach(k => {
+          if (lower.includes(k)) score++;
+        });
+        if (score > maxScore) {
+          maxScore = score;
+          detectedMapel = rule.name;
+        }
+      });
+
+      let detectedFase = 'Fase B';
+      let detectedKelas = 'Kelas IV (Empat)';
+
+      if (/kelas\s*(1|i)\b|fase\s*a/i.test(lower)) { detectedFase = 'Fase A'; detectedKelas = 'Kelas I (Satu)'; }
+      else if (/kelas\s*(2|ii)\b/i.test(lower)) { detectedFase = 'Fase A'; detectedKelas = 'Kelas II (Dua)'; }
+      else if (/kelas\s*(3|iii)\b|fase\s*b/i.test(lower)) { detectedFase = 'Fase B'; detectedKelas = 'Kelas III (Tiga)'; }
+      else if (/kelas\s*(4|iv)\b/i.test(lower)) { detectedFase = 'Fase B'; detectedKelas = 'Kelas IV (Empat)'; }
+      else if (/kelas\s*(5|v)\b|fase\s*c/i.test(lower)) { detectedFase = 'Fase C'; detectedKelas = 'Kelas V (Lima)'; }
+      else if (/kelas\s*(6|vi)\b/i.test(lower)) { detectedFase = 'Fase C'; detectedKelas = 'Kelas VI (Enam)'; }
+      else if (/kelas\s*(7|vii)\b|fase\s*d/i.test(lower)) { detectedFase = 'Fase D'; detectedKelas = 'Kelas VII (Tujuh)'; }
+      else if (/kelas\s*(8|viii)\b/i.test(lower)) { detectedFase = 'Fase D'; detectedKelas = 'Kelas VIII (Delapan)'; }
+      else if (/kelas\s*(9|ix)\b/i.test(lower)) { detectedFase = 'Fase D'; detectedKelas = 'Kelas IX (Sembilan)'; }
+      else if (/kelas\s*(10|x)\b|fase\s*e/i.test(lower)) { detectedFase = 'Fase E'; detectedKelas = 'Kelas X (Sepuluh)'; }
+      else if (/kelas\s*(11|xi)\b|fase\s*f/i.test(lower)) { detectedFase = 'Fase F'; detectedKelas = 'Kelas XI (Sebelas)'; }
+      else if (/kelas\s*(12|xii)\b/i.test(lower)) { detectedFase = 'Fase F'; detectedKelas = 'Kelas XII (Dua Belas)'; }
+      else {
+        const words = text.split(/\s+/);
+        const avgWordLen = words.reduce((acc, w) => acc + w.length, 0) / Math.max(words.length, 1);
+        if (/huruf|membaca permulaan|berhitung 1-20|anggota tubuh|keluargaku|wudu|syahadat|rukun islam/i.test(lower)) {
+          detectedFase = 'Fase A'; detectedKelas = 'Kelas I (Satu)';
+        } else if (/perkalian|pembagian|wujud zat|asmaulhusna|siklus air|gaya dan gerak/i.test(lower)) {
+          detectedFase = 'Fase B'; detectedKelas = 'Kelas IV (Empat)';
+        } else if (/eksplanasi|ekosistem|tata surya|pecahan desimal|volume kubus|peristiwa proklamasi/i.test(lower)) {
+          detectedFase = 'Fase C'; detectedKelas = 'Kelas V (Lima)';
+        } else if (avgWordLen > 6.8 || /aljabar|persamaan linear|sel hewan|struktur atom|geopolitik|sujud sahwi/i.test(lower)) {
+          detectedFase = 'Fase D'; detectedKelas = 'Kelas VII (Tujuh)';
+        }
+      }
+
+      let detectedSemester = 'Semester 1 (Ganjil)';
+      if (/semester\s*(2|ii|genap)/i.test(lower)) {
+        detectedSemester = 'Semester 2 (Genap)';
+      } else {
+        const babMatch = lower.match(/(?:bab|pelajaran|tema|unit)\s*(\d+)/i);
+        if (babMatch && parseInt(babMatch[1], 10) >= 5) {
+          detectedSemester = 'Semester 2 (Genap)';
+        }
+      }
+
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let firstLine = lines[0].replace(/^(judul|topik|materi|bab\s*\d+|pelajaran\s*\d+)\s*[:.-]?\s*/i, '').trim();
+      if (firstLine.length > 75) firstLine = firstLine.substring(0, 72) + '...';
+      if (!firstLine) firstLine = 'Materi Pembelajaran Kontekstual';
+
+      const secondTopic = `Memahami Konsep Dasar ${firstLine}`;
+      const thirdTopic = `Penerapan ${firstLine} dalam Kehidupan Sehari-hari`;
+      const topicOptions = Array.from(new Set([firstLine, secondTopic, thirdTopic]));
+
+      return {
+        mapel: detectedMapel,
+        fase: detectedFase,
+        kelas: detectedKelas,
+        semester: detectedSemester,
+        topics: topicOptions
+      };
+    }
+
+    function showSuggestionCard(analysis) {
+      document.getElementById('sugMapel').value = analysis.mapel || '-';
+      if (document.querySelector(`#sugFase option[value="${analysis.fase}"]`)) {
+        document.getElementById('sugFase').value = analysis.fase;
+      }
+      if (document.querySelector(`#sugKelas option[value="${analysis.kelas}"]`)) {
+        document.getElementById('sugKelas').value = analysis.kelas;
+      }
+      if (document.querySelector(`#sugSemester option[value="${analysis.semester}"]`)) {
+        document.getElementById('sugSemester').value = analysis.semester;
+      }
+
+      const listEl = document.getElementById('sugTopicList');
+      listEl.innerHTML = '';
+      selectedSuggestedTopic = analysis.topics[0] || '';
+
+      analysis.topics.forEach((topic, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'topic-chip' + (idx === 0 ? ' selected' : '');
+        btn.textContent = (idx === 0 ? '★ ' : '• ') + topic;
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.topic-chip').forEach(c => c.classList.remove('selected'));
+          btn.classList.add('selected');
+          selectedSuggestedTopic = topic;
+        });
+        listEl.appendChild(btn);
+      });
+
+      document.getElementById('suggestionCard').classList.add('visible');
+    }
+
+    function applySuggestionToState() {
+      const mapelVal = document.getElementById('sugMapel').value.trim();
+      const faseVal = document.getElementById('sugFase').value;
+      const kelasVal = document.getElementById('sugKelas').value;
+      const smtVal = document.getElementById('sugSemester').value;
+
+      if (mapelVal) appState.mapel = mapelVal;
+      appState.faseKelas = `${faseVal} / ${kelasVal} / ${smtVal}`;
+      if (selectedSuggestedTopic) {
+        appState.materiPokok = selectedSuggestedTopic;
+      }
+
+      if (faseVal === 'Fase A') appState.alokasiWaktu = '2 JP (2 x 35 Menit)';
+      else if (faseVal === 'Fase B' || faseVal === 'Fase C') appState.alokasiWaktu = '3 JP (3 x 35 Menit)';
+      else if (faseVal === 'Fase D') appState.alokasiWaktu = '2 JP (2 x 40 Menit)';
+      else appState.alokasiWaktu = '2 JP (2 x 45 Menit)';
+
+      renderAll();
+      saveToStorage();
+    }
+
+    function parseRawMateriOffline(rawText) {
+      const cleanText = rawText.trim();
+      if (!cleanText) {
+        alert('Silakan tempelkan teks materi atau unggah file .txt terlebih dahulu!');
+        return;
+      }
+
+      const analysis = analyzeRawMateri(cleanText);
+      showSuggestionCard(analysis);
+      applySuggestionToState();
+
+      const judul = selectedSuggestedTopic || analysis.topics[0];
+      const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const bodyLines = lines.length > 1 ? lines.slice(1) : lines;
+      const sentences = bodyLines.join(' ').split(/(?<=[.!?])\s+/).filter(s => s.length > 10);
+
+      const poinMateri = sentences.slice(0, 6).map(s => `• ${s}`).join('\n');
+
+      appState.materiPokok = judul;
+      appState.cp = `Peserta didik memahami konsep utama, menganalisis informasi penting, dan menerapkan nilai-nilai yang terkandung dalam materi "${judul}" secara kontekstual dalam kehidupan sehari-hari.`;
+      appState.tp = `1. Peserta didik mampu menjelaskan pengertian dan konsep pokok mengenai ${judul} dengan bahasanya sendiri.\n2. Peserta didik mampu mengidentifikasi contoh penerapan serta menyimpulkan manfaat mempelajari ${judul}.`;
+      appState.ringkasanMateri = poinMateri || `• ${cleanText}`;
+
+      appState.kegiatanAwal = `1. Guru mengucapkan salam, mengajak berdoa, dan memeriksa kesiapan belajar peserta didik (berkesadaran/mindful).\n2. Apersepsi: Guru mengaitkan pengalaman sehari-hari siswa dengan topik "${judul}".\n3. Guru menyampaikan tujuan pembelajaran dan aktivitas eksplorasi yang akan dilakukan.`;
+      appState.kegiatanInti = `1. Stimulasi & Orientasi Masalah: Peserta didik mengamati bahan bacaan/tayangan tentang "${judul}".\n2. Eksplorasi Bermakna: Peserta didik berdiskusi dalam kelompok untuk menemukan poin-poin penting dari materi dan mencatatnya di LKPD.\n3. Elaborasi & Komunikasi: Perwakilan kelompok mempresentasikan hasil diskusi secara interaktif (menggembirakan) dan saling memberi umpan balik.`;
+      appState.kegiatanPenutup = `1. Peserta didik bersama guru menyimpulkan inti materi "${judul}".\n2. Refleksi: Siswa menyebutkan satu hal paling menarik yang dipelajari hari ini.\n3. Guru memberikan penguatan, tindak lanjut, dan doa penutup.`;
+
+      appState.lkpdTugas = `1. Bacalah ringkasan materi tentang "${judul}" dengan saksama bersama kelompokmu!\n2. Tuliskan 3 informasi penting yang kamu temukan dari bacaan tersebut!\n3. Berikan 2 contoh nyata penerapan materi "${judul}" dalam kehidupan sehari-hari di rumah atau sekolah!`;
+      appState.asesmenFormatif = `1. Jelaskan dengan bahasamu sendiri apa yang dimaksud dengan ${judul}!\n2. Mengapa materi tentang ${judul} penting untuk kita pelajari dan terapkan?\n3. Sebutkan contoh perilaku atau peristiwa yang berkaitan dengan ${judul}!`;
+
+      appState.kisiKisi = [
+        {
+          tp: `Menjelaskan pengertian dan konsep pokok ${judul}`,
+          indikator: `Peserta didik dapat menjelaskan pengertian dan ciri utama ${judul} dengan bahasa sendiri.`,
+          level: 'C2 (Memahami)',
+          bentuk: 'Uraian',
+          nomor: '1'
+        },
+        {
+          tp: `Mengidentifikasi contoh penerapan ${judul}`,
+          indikator: `Disajikan permasalahan kontekstual, peserta didik dapat menganalisis manfaat serta contoh penerapan ${judul}.`,
+          level: 'C4 (Menganalisis)',
+          bentuk: 'Uraian',
+          nomor: '2 & 3'
+        }
+      ];
+
+      renderAll();
+      saveToStorage();
+    }
+
+    /* =====================================================================
+       4. FUNGSI PENYIMPANAN LOKAL (localStorage)
+       ===================================================================== */
+    function loadFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return {
+            ...DEFAULT_STATE,
+            ...parsed,
+            kisiKisi: Array.isArray(parsed.kisiKisi) ? parsed.kisiKisi : DEFAULT_STATE.kisiKisi
+          };
+        }
+      } catch (e) {
+        console.warn('Gagal memuat penyimpanan lokal:', e);
+      }
+      return { ...DEFAULT_STATE };
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        const statusEl = document.getElementById('saveStatus');
+        statusEl.textContent = '✓ Tersimpan otomatis';
+        clearTimeout(window._saveTimer);
+        window._saveTimer = setTimeout(() => {
+          statusEl.textContent = '✓ Tersimpan';
+        }, 1500);
+      } catch (e) {
+        alert('Penyimpanan penuh (kemungkinan ukuran gambar logo terlalu besar). Gunakan gambar logo di bawah 200 KB.');
+      }
+    }
+
+    /* =====================================================================
+       5. RENDER KISI-KISI SOAL (EDITOR & TABEL A4)
+       ===================================================================== */
+    function renderKisiEditor() {
+      const container = document.getElementById('kisiEditorList');
+      container.innerHTML = '';
+      const list = appState.kisiKisi || [];
+
+      list.forEach((item, index) => {
+        const box = document.createElement('div');
+        box.className = 'kisi-item-box';
+        box.innerHTML = `
+          <div class="kisi-item-header">
+            <span>Baris Kisi-Kisi #${index + 1}</span>
+            <button type="button" class="btn btn-danger" data-del-kisi="${index}" style="padding:3px 8px;font-size:0.72rem;">Hapus</button>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label style="font-size:0.76rem;">Tujuan Pembelajaran (TP):</label>
+            <input type="text" data-kisi-idx="${index}" data-kisi-key="tp" value="${escapeHtml(item.tp || '')}" style="font-size:14px;padding:6px 8px;">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label style="font-size:0.76rem;">Indikator Soal:</label>
+            <textarea data-kisi-idx="${index}" data-kisi-key="indikator" rows="2" style="min-height:54px;font-size:14px;padding:6px 8px;">${escapeHtml(item.indikator || '')}</textarea>
+          </div>
+          <div class="form-row" style="grid-template-columns:1fr 1fr 75px;gap:6px;">
+            <div>
+              <label style="font-size:0.74rem;">Level Kognitif:</label>
+              <input type="text" data-kisi-idx="${index}" data-kisi-key="level" value="${escapeHtml(item.level || '')}" style="font-size:13px;padding:5px 7px;">
+            </div>
+            <div>
+              <label style="font-size:0.74rem;">Bentuk Soal:</label>
+              <input type="text" data-kisi-idx="${index}" data-kisi-key="bentuk" value="${escapeHtml(item.bentuk || '')}" style="font-size:13px;padding:5px 7px;">
+            </div>
+            <div>
+              <label style="font-size:0.74rem;">No. Soal:</label>
+              <input type="text" data-kisi-idx="${index}" data-kisi-key="nomor" value="${escapeHtml(item.nomor || '')}" style="font-size:13px;padding:5px 7px;">
+            </div>
+          </div>
+        `;
+        container.appendChild(box);
+      });
+
+      container.querySelectorAll('[data-kisi-idx]').forEach(el => {
+        el.addEventListener('input', () => {
+          const idx = parseInt(el.getAttribute('data-kisi-idx'), 10);
+          const key = el.getAttribute('data-kisi-key');
+          appState.kisiKisi[idx][key] = el.value;
+          renderKisiPreviewOnly();
+          saveToStorage();
+        });
+      });
+
+      container.querySelectorAll('[data-del-kisi]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-del-kisi'), 10);
+          appState.kisiKisi.splice(idx, 1);
+          renderAll();
+          saveToStorage();
+        });
+      });
+    }
+
+    function renderKisiPreviewOnly() {
+      const tbody = document.getElementById('outKisiBody');
+      const list = appState.kisiKisi || [];
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">- Belum ada kisi-kisi soal -</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map((row, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td>${escapeHtml(row.tp || '-')}</td>
+          <td>${escapeHtml(row.indikator || '-')}</td>
+          <td style="text-align:center;">${escapeHtml(row.level || '-')}</td>
+          <td style="text-align:center;">${escapeHtml(row.bentuk || '-')}</td>
+          <td style="text-align:center;">${escapeHtml(row.nomor || '-')}</td>
+        </tr>
+      `).join('');
+    }
+
+    /* =====================================================================
+       6. SINKRONISASI FORMULIR <-> PRATINJAU KERTAS A4
+       ===================================================================== */
+    function renderAll() {
+      document.querySelectorAll('[data-field]').forEach(el => {
+        const key = el.getAttribute('data-field');
+        if (appState[key] !== undefined) {
+          el.value = appState[key];
+        }
+      });
+
+      document.getElementById('showKop').checked = !!appState.showKop;
+
+      const selectedProfil = appState.profil || [];
+      document.querySelectorAll('#profilCheckboxes input[type="checkbox"]').forEach(cb => {
+        cb.checked = selectedProfil.includes(cb.value);
+      });
+
+      document.getElementById('previewKop').style.display = appState.showKop ? 'table' : 'none';
+      document.getElementById('outInstansi').textContent = appState.instansi || 'INSTANSI PENDIDIKAN';
+      document.getElementById('outNamaSekolah').textContent = appState.namaSekolah || 'NAMA SEKOLAH';
+      document.getElementById('outAlamatSekolah').textContent = appState.alamatSekolah || '-';
+
+      const cellKiri = document.getElementById('cellLogoKiri');
+      const imgKiri = document.getElementById('imgLogoKiri');
+      if (appState.logoKiri) {
+        imgKiri.src = appState.logoKiri;
+        cellKiri.style.display = 'table-cell';
+      } else {
+        cellKiri.style.display = 'none';
+      }
+
+      const cellKanan = document.getElementById('cellLogoKanan');
+      const imgKanan = document.getElementById('imgLogoKanan');
+      if (appState.logoKanan) {
+        imgKanan.src = appState.logoKanan;
+        cellKanan.style.display = 'table-cell';
+      } else {
+        cellKanan.style.display = 'none';
+      }
+
+      document.getElementById('outNamaGuru').textContent = appState.namaGuru || '-';
+      document.getElementById('outTahunAjaran').textContent = appState.tahunAjaran || '-';
+      document.getElementById('outSekolahTabel').textContent = appState.namaSekolah || '-';
+      document.getElementById('outAlokasiWaktu').textContent = appState.alokasiWaktu || '-';
+      document.getElementById('outMapel').textContent = appState.mapel || '-';
+      document.getElementById('outFaseKelas').textContent = appState.faseKelas || '-';
+      document.getElementById('outMateriPokok').textContent = appState.materiPokok || '-';
+      document.getElementById('outProfil').textContent = selectedProfil.length ? selectedProfil.join(', ') : '-';
+      document.getElementById('outModelBelajar').textContent = appState.modelBelajar || '-';
+
+      document.getElementById('outCp').textContent = appState.cp || '-';
+      document.getElementById('outTp').textContent = appState.tp || '-';
+      document.getElementById('outRingkasanMateri').textContent = appState.ringkasanMateri || '-';
+      document.getElementById('outKegiatanAwal').textContent = appState.kegiatanAwal || '-';
+      document.getElementById('outKegiatanInti').textContent = appState.kegiatanInti || '-';
+      document.getElementById('outKegiatanPenutup').textContent = appState.kegiatanPenutup || '-';
+      document.getElementById('outLkpdPetunjuk').textContent = appState.lkpdPetunjuk || '-';
+      document.getElementById('outLkpdTugas').textContent = appState.lkpdTugas || '-';
+      document.getElementById('outAsesmenFormatif').textContent = appState.asesmenFormatif || '-';
+      document.getElementById('outRubrikPenilaian').textContent = appState.rubrikPenilaian || '-';
+
+      renderKisiEditor();
+      renderKisiPreviewOnly();
+
+      document.getElementById('outKotaTanggal').textContent = appState.kotaTanggal || '...................., 2026';
+      document.getElementById('outNamaKepsek').innerHTML = `<u>${escapeHtml(appState.namaKepsek || '(........................................)')}</u>`;
+      document.getElementById('outNipKepsek').textContent = appState.nipKepsek && appState.nipKepsek !== '-' ? `NIP/ID. ${appState.nipKepsek}` : 'NIP. -';
+      document.getElementById('outNamaGuruTtd').innerHTML = `<u>${escapeHtml(appState.namaGuru || '(........................................)')}</u>`;
+      document.getElementById('outNipGuruTtd').textContent = appState.nipGuru && appState.nipGuru !== '-' ? `NIP/ID. ${appState.nipGuru}` : 'NIP. -';
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    /* =====================================================================
+       7. EVENT LISTENERS (NAVIGASI, AI GEMINI, OFFLINE, LOGO, EKSPOR)
+       ===================================================================== */
+    document.getElementById('tabNav').addEventListener('click', e => {
+      if (!e.target.classList.contains('tab-btn')) return;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      e.target.classList.add('active');
+      document.getElementById(e.target.getAttribute('data-tab')).classList.add('active');
+    });
+
+    document.querySelectorAll('[data-field]').forEach(el => {
+      el.addEventListener('input', () => {
+        appState[el.getAttribute('data-field')] = el.value;
+        renderAll();
+        saveToStorage();
+      });
+    });
+
+    document.getElementById('showKop').addEventListener('change', e => {
+      appState.showKop = e.target.checked;
+      renderAll();
+      saveToStorage();
+    });
+
+    document.getElementById('profilCheckboxes').addEventListener('change', () => {
+      const checked = Array.from(document.querySelectorAll('#profilCheckboxes input:checked')).map(cb => cb.value);
+      appState.profil = checked;
+      renderAll();
+      saveToStorage();
+    });
+
+    document.getElementById('presetSelect').addEventListener('change', e => {
+      const key = e.target.value;
+      if (!key || !PRESETS[key]) return;
+      const chosen = PRESETS[key];
+      appState = {
+        ...appState,
+        ...chosen,
+        kisiKisi: JSON.parse(JSON.stringify(chosen.kisiKisi || DEFAULT_KISI))
+      };
+      renderAll();
+      saveToStorage();
+    });
+
+    document.getElementById('btnAddKisi').addEventListener('click', () => {
+      appState.kisiKisi.push({
+        tp: 'Tujuan pembelajaran baru...',
+        indikator: 'Disajikan ilustrasi, peserta didik dapat...',
+        level: 'C2 (Memahami)',
+        bentuk: 'Uraian',
+        nomor: String(appState.kisiKisi.length + 1)
+      });
+      renderAll();
+      saveToStorage();
+    });
+
+    document.getElementById('fileMateri').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const content = ev.target.result;
+        document.getElementById('rawMateriInput').value = content;
+        if (content.trim()) {
+          showSuggestionCard(analyzeRawMateri(content));
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    document.getElementById('rawMateriInput').addEventListener('paste', () => {
+      setTimeout(() => {
+        const val = document.getElementById('rawMateriInput').value.trim();
+        if (val.length > 15) {
+          showSuggestionCard(analyzeRawMateri(val));
+        }
+      }, 80);
+    });
+
+    document.getElementById('btnAnalyzeOnly').addEventListener('click', () => {
+      const val = document.getElementById('rawMateriInput').value.trim();
+      if (!val) {
+        alert('Silakan ketik, tempel, atau unggah teks materi terlebih dahulu.');
+        return;
+      }
+      showSuggestionCard(analyzeRawMateri(val));
+    });
+
+    document.getElementById('btnApplySuggestion').addEventListener('click', () => {
+      applySuggestionToState();
+      const btn = document.getElementById('btnApplySuggestion');
+      const oldText = btn.textContent;
+      btn.textContent = '✓ Diterapkan!';
+      setTimeout(() => { btn.textContent = oldText; }, 1400);
+    });
+
+    document.getElementById('sugFase').addEventListener('change', e => {
+      const faseMap = {
+        'Fase A': 'Kelas I (Satu)',
+        'Fase B': 'Kelas IV (Empat)',
+        'Fase C': 'Kelas V (Lima)',
+        'Fase D': 'Kelas VII (Tujuh)',
+        'Fase E': 'Kelas X (Sepuluh)',
+        'Fase F': 'Kelas XI (Sebelas)'
+      };
+      if (faseMap[e.target.value]) {
+        document.getElementById('sugKelas').value = faseMap[e.target.value];
+      }
+    });
+
+    document.getElementById('btnGenerateAI').addEventListener('click', () => {
+      generateWithGeminiAI(document.getElementById('rawMateriInput').value);
+    });
+
+    document.getElementById('btnAutoParse').addEventListener('click', () => {
+      parseRawMateriOffline(document.getElementById('rawMateriInput').value);
+    });
+
+    document.getElementById('btnResetAll').addEventListener('click', () => {
+      if (!confirm('Apakah Anda yakin ingin mengosongkan seluruh isian perangkat ajar?')) return;
+      appState = {
+        ...DEFAULT_STATE,
+        instansi: '',
+        namaSekolah: '',
+        alamatSekolah: '',
+        namaGuru: '',
+        nipGuru: '-',
+        namaKepsek: '',
+        nipKepsek: '-',
+        mapel: '',
+        faseKelas: '',
+        materiPokok: '',
+        alokasiWaktu: '',
+        cp: '',
+        tp: '',
+        ringkasanMateri: '',
+        kegiatanAwal: '',
+        kegiatanInti: '',
+        kegiatanPenutup: '',
+        lkpdTugas: '',
+        asesmenFormatif: '',
+        kisiKisi: []
+      };
+      document.getElementById('rawMateriInput').value = '';
+      document.getElementById('suggestionCard').classList.remove('visible');
+      renderAll();
+      saveToStorage();
+    });
+
+    function handleLogoUpload(inputId, stateKey) {
+      document.getElementById(inputId).addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxDim = 160;
+            let w = img.width, h = img.height;
+            if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else if (h >= w && h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            appState[stateKey] = canvas.toDataURL('image/png');
+            renderAll();
+            saveToStorage();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    handleLogoUpload('logoKiriInput', 'logoKiri');
+    handleLogoUpload('logoKananInput', 'logoKanan');
+
+    document.getElementById('clearLogoKiri').addEventListener('click', () => {
+      appState.logoKiri = '';
+      document.getElementById('logoKiriInput').value = '';
+      renderAll();
+      saveToStorage();
+    });
+
+    document.getElementById('clearLogoKanan').addEventListener('click', () => {
+      appState.logoKanan = '';
+      document.getElementById('logoKananInput').value = '';
+      renderAll();
+      saveToStorage();
+    });
+
+    document.getElementById('btnPrint').addEventListener('click', () => {
+      window.print();
+    });
+
+    document.getElementById('btnWord').addEventListener('click', () => {
+      const contentHtml = document.getElementById('a4Document').innerHTML;
+      const wordHtml = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office'
+              xmlns:w='urn:schemas-microsoft-com:office:word'
+              xmlns='http://www.w3.org/TR/REC-html40'>
+        <head>
+          <meta charset="utf-8">
+          <title>Modul Ajar</title>
+          <style>
+            @page { size: 21cm 29.7cm; margin: 1.5cm 1.8cm; }
+            body { font-family: 'Times New Roman', serif; font-size: 11.5pt; line-height: 1.4; color: #000; }
+            .kop-table { width: 100%; border-collapse: collapse; border-bottom: 3px double #000; margin-bottom: 12px; }
+            .kop-table td { text-align: center; vertical-align: middle; }
+            .kop-instansi { font-size: 12pt; font-weight: bold; margin: 0; }
+            .kop-sekolah { font-size: 15pt; font-weight: bold; margin: 2px 0; }
+            .kop-alamat { font-size: 9.5pt; font-style: italic; margin: 0; }
+            .doc-title { text-align: center; font-size: 13pt; font-weight: bold; text-decoration: underline; margin: 12px 0; }
+            .sec-header { background: #e2e8f0; font-weight: bold; padding: 5px 8px; border: 1px solid #000; margin-top: 12px; }
+            .doc-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+            .doc-table td, .doc-table th { border: 1px solid #000; padding: 5px 7px; vertical-align: top; text-align: left; }
+            .doc-table th { background: #f1f5f9; }
+            .kisi-table th, .kisi-table td { font-size: 10pt; padding: 4px 6px; }
+            .pre-line { white-space: pre-line; }
+            .ttd-table { width: 100%; border-collapse: collapse; margin-top: 24px; }
+            .ttd-table td { width: 50%; text-align: center; vertical-align: top; }
+          </style>
+        </head>
+        <body>${contentHtml}</body>
+        </html>`;
+
+      const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeName = (appState.materiPokok || 'Perangkat_Ajar').replace(/[^a-zA-Z0-9_-]/g, '_');
+      a.href = url;
+      a.download = `Modul_Ajar_${safeName}.doc`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('btnBackup').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Backup_Perangkat_Ajar_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('btnRestoreTrigger').addEventListener('click', () => {
+      document.getElementById('fileRestore').click();
+    });
+
+    document.getElementById('fileRestore').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          appState = {
+            ...DEFAULT_STATE,
+            ...parsed,
+            kisiKisi: Array.isArray(parsed.kisiKisi) ? parsed.kisiKisi : DEFAULT_STATE.kisiKisi
+          };
+          renderAll();
+          saveToStorage();
+          alert('Data perangkat ajar berhasil dimuat!');
+        } catch (err) {
+          alert('File JSON tidak valid.');
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    initApiKeyUI();
+    renderAll();
+  </script>
+</body>
+</html>
